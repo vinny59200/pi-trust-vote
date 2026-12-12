@@ -1,30 +1,54 @@
 # Trust Vote — PI Planning
 
-Application en français pour une squad de 20 personnes. Choisir un pseudonyme, déplacer le curseur de 0 à 5 par demi-point, ajouter éventuellement un commentaire et enregistrer. Reprendre le même pseudo pour modifier ou supprimer le vote. La suppression demande confirmation.
+## Voter
 
-## Architecture
+Saisir son nom ou pseudonyme, son rôle et le code collectif. Un nom inconnu crée un profil. Réutiliser le même nom pour retrouver son vote. La casse et les espaces superflus sont ignorés, les accents sont significatifs. Les homonymes doivent choisir des pseudonymes distincts. Un profil existant conserve son rôle.
 
-- Vinext et React servent la page et la route /api/vote sur le Worker ChatGPT Sites. Le navigateur conserve seulement la préférence de thème et un cookie de session HttpOnly, Secure, SameSite Strict valable huit heures.
-- Définir les secrets VOTE_PASSWORD et SESSION_KEY dans Sites avant publication. Le second doit être aléatoire et long (32 octets minimum). Changer l'un des deux invalide les sessions. Ne jamais utiliser de variable publique pour ces valeurs.
-- POST ouvre ou ferme la session. GET lit le tableau, PUT remplace le vote par clé composite, DELETE le supprime. Les écritures demandent X-Trust égal à 1. Les réponses ne sont pas mises en cache.
-- Le binding DB de .openai/hosting.json pointe sur D1. db/schema.ts décrit team_members, cadences et votes. Les migrations SQL versionnées dans drizzle sont appliquées par Sites. db/seed.mjs initialise automatiquement la première cadence et les 20 pseudonymes à la première lecture authentifiée si aucune cadence n'existe. Aucun vote prérempli.
-- La cadence dont l'identifiant est le plus élevé est active. Pour ouvrir la suivante, un administrateur peut exécuter sur la base concernée la requête INSERT INTO cadences (title,target) VALUES ('PI 02',4). Les votes précédents restent associés à leur cadence. Modifier le script de départ ne change pas les données déjà créées.
-- Les moyennes excluent les absents et incluent les zéros. Les données sont relues toutes les 15 secondes dans les onglets visibles et à leur réactivation. Le CSV UTF-8 séparé par des points-virgules inclut les absents et les dates UTC.
+Choisir Digit ou Solaris pour un DEV, puis une note de 0 à 5 par demi-point. Le commentaire est facultatif (500 caractères maximum). Les deux moyennes d’équipe utilisent les votes individuels des développeurs. La moyenne DEV pondère chaque votant de manière égale. Zéro est inclus, une absence est exclue. La participation est calculée sur la liste des inscrits et importés, y compris les personnes qui n’ont pas voté.
 
-## Exécution locale
+## Importer
 
-Utiliser Node 24, npm et une base D1 locale vierge. Créer .dev.vars à la racine avec VOTE_PASSWORD et SESSION_KEY, une variable par ligne, uniquement avec des valeurs de développement.
+Après connexion, cliquer sur Importer au-dessus du classement et coller jusqu’à 80 lignes par lot. Chaque ligne commence par 🔍 pour TEST, 🚀 pour DEV ou 🧭 pour PO/BA. Exemple fictif :
+
+    🔍 Profil A
+    🚀 Profil B
+    🧭 Profil C
+
+Les profils déjà connus sont conservés sans modification. Les doublons de rôles contradictoires dans le même lot sont rejetés. Aucun utilisateur par défaut. L’équipe du développeur sera renseignée lors de son vote. L’import est accessible à tout participant connecté.
+
+## Administrer
+
+- La croix rouge de chaque ligne demande le code d’administration avant d’effacer le participant et ses votes sur toutes les cadences.
+- Pour terminer le vote, exporter si besoin le CSV avant de cliquer sur « Clôturer et effacer les données ». Entrer le code administrateur et taper EFFACER. Cette action manuelle supprime les lignes des trois tables dans une transaction et invalide les sessions. La prochaine inscription recrée PI 01 avec un objectif de 4. Les copies CSV téléchargées et d’éventuelles sauvegardes de la plateforme restent hors de portée de l’application.
+- L’actualisation se fait toutes les 15 secondes sur les onglets visibles et à leur réactivation. Le thème est mémorisé sur l’appareil. Les animations respectent la préférence de réduction des mouvements.
+
+## Architecture et configuration
+
+Vinext, React, Worker ChatGPT Sites et D1 via le binding DB. Le schéma Drizzle se trouve dans db/schema.ts, les migrations SQL dans drizzle et l’initialisation dans db/seed.mjs. L’identifiant de cadence le plus élevé est actif. Les votes sont uniques par couple cadence et membre. Le code interne PO est présenté comme PO/BA, y compris dans le CSV.
+
+Définir trois secrets côté serveur dans Sites avant publication.
+
+- VOTE_PASSWORD pour la connexion collective
+- ADMIN_PASSWORD pour les deux suppressions administratives
+- SESSION_KEY aléatoire de 32 octets minimum pour signer les cookies
+
+La route /api/vote utilise GET pour les statistiques, POST pour la connexion, la déconnexion et l’import, PUT pour voter et DELETE pour retirer son vote ou administrer. Les écritures exigent X-Trust égal à 1. Le cookie HttpOnly, Secure, SameSite Strict est valable huit heures et lié à un identifiant aléatoire du participant. Le serveur détermine le votant à partir de la session.
+
+Protection de prototype uniquement. Avec le mot de passe collectif, chacun peut reprendre un nom existant, consulter les commentaires, voter sous ce nom et exporter les résultats. Aucune limitation applicative des essais. Utiliser uniquement des informations non sensibles. Ne pas versionner les secrets, les listes nominatives ou les exports.
+
+## Développement
+
+Node 24 et npm. Définir les trois variables dans .dev.vars avec des valeurs locales distinctes. Sur une base locale vierge :
 
 ```sh
 npm ci
 node --test
 npm run build
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_loving_infant_terrible.sql
+for migration in drizzle/*.sql
+do
+  node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file "$migration"
+done
 npm run dev
 ```
 
-Appliquer chaque nouvelle migration une seule fois dans l'ordre. Utiliser npm run db:generate après modification du schéma. Les tests Node emploient SQLite en mémoire et deux clients avec cookies séparés. Pour la recette, ouvrir deux profils de navigateur, saisir le code dans chacun, enregistrer 0 puis 4,5 et vérifier le changement dans le second avant de supprimer le vote.
-
-## Limites du prototype
-
-L'accès est collectif. Toute personne connaissant le code peut lire, exporter, modifier ou supprimer les votes des autres. La dernière écriture sur un pseudo gagne. Répartir les pseudonymes avant le vote. Aucune limitation applicative des essais de connexion. Réserver ce prototype à des données fictives ou non sensibles. Ne pas partager le code dans le dépôt. GitHub conserve les sources, la publication se fait séparément via Sites.
+Appliquer chaque migration une seule fois dans l’ordre. Utiliser npm run db:generate après modification du schéma. Les tests emploient SQLite en mémoire et des clients dont les cookies sont séparés. GitHub conserve les sources, la publication se fait via Sites.
