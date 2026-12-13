@@ -14,33 +14,29 @@ Après chaque enregistrement ou modification, une fenêtre récapitule le nom, l
 - Pour terminer le vote, exporter si besoin le CSV avant de cliquer sur « Clôturer et effacer les données ». Entrer le code administrateur et taper EFFACER. Cette action manuelle supprime les lignes des trois tables dans une transaction et invalide les sessions. La prochaine inscription recrée PI 01 avec un objectif de 4. Les copies CSV téléchargées et d’éventuelles sauvegardes de la plateforme restent hors de portée de l’application.
 - L’actualisation se fait toutes les 15 secondes sur les onglets visibles et à leur réactivation. Le thème est mémorisé sur l’appareil. Les animations respectent la préférence de réduction des mouvements.
 
-## Architecture et configuration
+## Déploiement de la branche supabase
 
-Vinext, React, Worker ChatGPT Sites et D1 via le binding DB. Le schéma Drizzle se trouve dans db/schema.ts, les migrations SQL dans drizzle et l’initialisation dans db/seed.mjs. L’identifiant de cadence le plus élevé est actif. Les votes sont uniques par couple cadence et membre. Le code interne PO est présenté comme PO/BA, y compris dans le CSV.
+Le répertoire docs est déjà compilé pour GitHub Pages. Seul ce répertoire doit être publié. Les fichiers Vinext et D1 hérités de main ne servent pas à cette version.
 
-Définir trois secrets côté serveur dans Sites avant publication.
+1. Dans le projet Supabase correspondant à lib/supabase.mjs, ouvrir SQL Editor et exécuter supabase/setup.sql. La Data API doit exposer public et la fonction pi_trust_vote. Laisser pi_trust privé. Le script suppose pgcrypto dans extensions.
+2. Exécuter une copie privée de supabase/passwords.sql en changeant les deux valeurs déclarées en tête du bloc. Utiliser deux codes longs et distincts. Ne jamais les enregistrer dans Git. Une rotation invalide toutes les sessions. Garder les requêtes contenant les codes confidentielles.
+3. Dans GitHub, Settings → Pages → Deploy from a branch → supabase → /docs → Save. Vérifier la disponibilité de Pages sur le forfait du dépôt privé et la visibilité souhaitée. Garder le dépôt privé. Si nécessaire, pousser une modification de docs après activation.
+4. Tester avec deux pseudonymes fictifs depuis le réseau autorisé, puis les supprimer. Vérifier les règles de l’entreprise avant de recueillir des votes nominatifs.
 
-- VOTE_PASSWORD pour la connexion collective
-- ADMIN_PASSWORD pour les deux suppressions administratives
-- SESSION_KEY aléatoire de 32 octets minimum pour signer les cookies
+Le projet utilise la clé publiable du fichier fourni. Ne jamais utiliser de clé secrète ou service_role côté navigateur. Si le projet change, remplacer URL et clé publiable dans lib/supabase.mjs puis reconstruire. Les anciennes tables publiques et la base ChatGPT Sites restent séparées. Aucune reprise de données. Vérifier séparément les droits sur les anciennes tables.
 
-La route /api/vote utilise GET pour les statistiques, POST pour la connexion et la déconnexion, PUT pour voter et DELETE pour retirer son vote ou administrer. Les écritures exigent X-Trust égal à 1. Le cookie HttpOnly, Secure, SameSite Strict est valable huit heures et lié à un identifiant aléatoire du participant. Le serveur détermine le votant à partir de la session.
+Le code partagé permet de reprendre tout profil connu. Les votes sont visibles par le groupe. Ce dispositif convient à un vote informel entre personnes de confiance. La session dure huit heures au maximum et son jeton est conservé dans sessionStorage. Éviter les scripts non fiables sur la même origine. Prévoir une limitation des tentatives et une authentification individuelle pour des usages plus sensibles.
 
-Protection de prototype uniquement. Avec le mot de passe collectif, chacun peut reprendre un nom existant, consulter les commentaires, voter sous ce nom et exporter les résultats. Aucune limitation applicative des essais. Utiliser uniquement des informations non sensibles. Ne pas versionner les secrets, les listes nominatives ou les exports.
+## Reconstruction et tests
 
-## Développement
-
-Node 24 et npm. Définir les trois variables dans .dev.vars avec des valeurs locales distinctes. Sur une base locale vierge :
+Avec Node 22.13+ depuis la racine, dans un répertoire de travail sans node_modules, sous Linux ou macOS
 
 ```sh
-npm ci
-node --test
-npm run build
-for migration in drizzle/*.sql
-do
-  node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file "$migration"
-done
-npm run dev
+deps=$(mktemp -d)
+npm install --prefix "$deps" vite@7.3.8 react@19.3.1 react-dom@19.3.1 lucide-react@1.31.0 @electric-sql/pglite@0.6.3
+ln -s "$deps/node_modules" node_modules
+node supabase/test.mjs
+sh pages/build.sh
 ```
 
-Appliquer chaque migration une seule fois dans l’ordre. Utiliser npm run db:generate après modification du schéma. Les tests emploient SQLite en mémoire et des clients dont les cookies sont séparés. GitHub conserve les sources, la publication se fait via Sites.
+Le test utilise une base PostgreSQL éphémère locale. Le script de compilation régénère entièrement docs. Versionner ce dossier avec les sources.

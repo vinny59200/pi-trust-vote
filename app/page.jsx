@@ -3,11 +3,7 @@ import {useEffect,useState,useRef} from 'react'
 import {Eye,EyeOff,KeyRound,Sun,Moon,LogOut,Download,ChevronDown,LockKeyhole,ChartNoAxesColumn,Check,Users,Target,Trash2,X,ShieldAlert} from 'lucide-react'
 import {mean,fmt,csv,roleLabel,icons,averages} from '../lib/report.mjs'
 
-async function api(method='GET',body){
- const res=await fetch('/api/vote',{method,cache:'no-store',headers:{'Content-Type':'application/json','X-Trust':'1'},body:JSON.stringify(body)})
- if(!res.ok)throw res.status
- return res.json()
-}
+import {api} from '../lib/supabase.mjs'
 export default function Home(){
  const [dark,theme]=useState(false),[data,set]=useState(null),[notice,msg]=useState(''),[busy,wait]=useState(false),[show,reveal]=useState(false),[offline,down]=useState(false)
  const version=useRef(0)
@@ -51,11 +47,11 @@ export default function Home(){
   }finally{wait(false)}
  }
  return <div className={'shell '+(dark?'dark':'')}>
- <header><div className="brand"><img src="/favicon.svg" width="36" alt=""/>Trust Vote <small>PI Planning</small></div>
+ <header><div className="brand"><img src="./favicon.svg" width="36" alt=""/>Trust Vote <small>PI Planning</small></div>
  <button className="icon" aria-label="Changer de thème" onClick={()=>{localStorage.theme=dark?'light':'dark';theme(!dark)}}>{dark?<Sun/>:<Moon/>}</button>
  {data&&<button className="icon" disabled={busy} aria-label="Déconnexion" onClick={()=>send('POST',{action:'logout'})}><LogOut/></button>}</header>
  {!data?<main className="entry"><section className="gate">
- <img className="art" src="/summit.svg" alt=""/>
+ <img className="art" src="./summit.svg" alt=""/>
  <form onSubmit={e=>{e.preventDefault();send('POST',{action:'login',...Object.fromEntries(new FormData(e.currentTarget))})}}>
  <h1>Vote de confiance</h1><p>Entrez votre nom pour rejoindre la squad ou retrouver votre vote.</p>
  <label htmlFor="name">Nom ou pseudo</label>
