@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync,readdirSync} from 'node:fs'
 import {handle} from '../lib/api.mjs'
-import {mean,csv,fmt,averages,parseRoster} from '../lib/report.mjs'
+import {mean,csv,fmt,averages} from '../lib/report.mjs'
 
 // Adaptateur D1 minimal pour tester le SQL réellement exécuté par la route.
 const sql=new DatabaseSync(':memory:')
@@ -64,20 +64,21 @@ test('validation serveur et contraintes SQLite',async()=>{
  assert.throws(()=>sql.exec("INSERT INTO votes VALUES (1,999,3,'','')"),/FOREIGN/)
  await a('DELETE',reset)
 })
-test('import complet, doublons, rôles, calcul des deux équipes',async()=>{
- const a=client(),b=client()
+test('ancienne commande d’import refusée, seules les inscriptions créent des participants',async()=>{
+ const a=client()
  await a('POST',login)
- const roster=Array.from({length:20},(_,i)=>(i<5?'🔍':i<15?'🚀':'🧭')+' Pseudo '+i).join('\n')
- assert.equal(parseRoster(roster).length,20)
- assert.equal(parseRoster('🔍 A\n🚀 a'),null)
- const request={action:'import',roster}
- assert.equal((await a('POST',request)).added,20)
- assert.equal((await a('POST',request)).added,0)
- await a('POST',{...request,roster:'???'},400)
- await b('POST',{...login,name:'Pseudo 5',role:'TEST'})
+ await a('POST',{action:'import',roster:'🚀 Profil B'},400)
+ assert.equal((await a()).members.length,1)
+ await a('DELETE',reset)
+})
+test('inscriptions individuelles, rôles et calcul des deux équipes',async()=>{
+ const a=client(),b=client(),c=client()
+ await a('POST',login)
+ await b('POST',{...login,name:'Profil B'})
+ await c('POST',{...login,name:'Profil C',role:'PO'})
  await a('PUT',{...vote,score:4.5});await b('PUT',{...vote,squad:'Solaris',score:5})
  const data=await a()
- assert.equal(data.members.length,21)
+ assert.equal(data.members.length,3)
  assert.deepEqual(averages(data).map(x=>x.average),[4.75,4.5,5,null,null])
  assert.ok(csv(data).includes('PO/BA'))
  assert.equal(fmt(mean(data.votes)),'4,75')

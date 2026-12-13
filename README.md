@@ -4,17 +4,9 @@
 
 Saisir son nom ou pseudonyme, son rôle et le code collectif. Un nom inconnu crée un profil. Réutiliser le même nom pour retrouver son vote. La casse et les espaces superflus sont ignorés, les accents sont significatifs. Les homonymes doivent choisir des pseudonymes distincts. Un profil existant conserve son rôle.
 
-Choisir Digit ou Solaris pour un DEV, puis une note de 0 à 5 par demi-point. Le commentaire est facultatif (500 caractères maximum). Les deux moyennes d’équipe utilisent les votes individuels des développeurs. La moyenne DEV pondère chaque votant de manière égale. Zéro est inclus, une absence est exclue. La participation est calculée sur la liste des inscrits et importés, y compris les personnes qui n’ont pas voté.
+Choisir Digit ou Solaris pour un DEV, puis une note de 0 à 5 par demi-point. Le commentaire est facultatif (500 caractères maximum). Les deux moyennes d’équipe utilisent les votes individuels des développeurs. La moyenne DEV pondère chaque votant de manière égale. Zéro est inclus, une absence est exclue. La participation est calculée sur la liste des inscrits, y compris les personnes qui n’ont pas voté.
 
-## Importer
-
-Après connexion, cliquer sur Importer au-dessus du classement et coller jusqu’à 80 lignes par lot. Chaque ligne commence par 🔍 pour TEST, 🚀 pour DEV ou 🧭 pour PO/BA. Exemple fictif :
-
-    🔍 Profil A
-    🚀 Profil B
-    🧭 Profil C
-
-Les profils déjà connus sont conservés sans modification. Les doublons de rôles contradictoires dans le même lot sont rejetés. Aucun utilisateur par défaut. L’équipe du développeur sera renseignée lors de son vote. L’import est accessible à tout participant connecté.
+Après chaque enregistrement ou modification, une fenêtre récapitule le nom, le rôle, l’équipe éventuelle, la note et le commentaire transmis. Fermer avec le bouton ou la touche Échap. Cette confirmation n’exige aucune nouvelle soumission.
 
 ## Administrer
 
@@ -32,7 +24,7 @@ Définir trois secrets côté serveur dans Sites avant publication.
 - ADMIN_PASSWORD pour les deux suppressions administratives
 - SESSION_KEY aléatoire de 32 octets minimum pour signer les cookies
 
-La route /api/vote utilise GET pour les statistiques, POST pour la connexion, la déconnexion et l’import, PUT pour voter et DELETE pour retirer son vote ou administrer. Les écritures exigent X-Trust égal à 1. Le cookie HttpOnly, Secure, SameSite Strict est valable huit heures et lié à un identifiant aléatoire du participant. Le serveur détermine le votant à partir de la session.
+La route /api/vote utilise GET pour les statistiques, POST pour la connexion et la déconnexion, PUT pour voter et DELETE pour retirer son vote ou administrer. Les écritures exigent X-Trust égal à 1. Le cookie HttpOnly, Secure, SameSite Strict est valable huit heures et lié à un identifiant aléatoire du participant. Le serveur détermine le votant à partir de la session.
 
 Protection de prototype uniquement. Avec le mot de passe collectif, chacun peut reprendre un nom existant, consulter les commentaires, voter sous ce nom et exporter les résultats. Aucune limitation applicative des essais. Utiliser uniquement des informations non sensibles. Ne pas versionner les secrets, les listes nominatives ou les exports.
 

@@ -1,27 +1,12 @@
 'use client'
 import {useEffect,useState,useRef} from 'react'
-import {Eye,EyeOff,KeyRound,Sun,Moon,LogOut,Download,ChevronDown,LockKeyhole,ChartNoAxesColumn,Check,Users,Target,Trash2,X,Upload,ShieldAlert} from 'lucide-react'
-import {mean,fmt,csv,roleLabel,icons,averages,parseRoster} from '../lib/report.mjs'
+import {Eye,EyeOff,KeyRound,Sun,Moon,LogOut,Download,ChevronDown,LockKeyhole,ChartNoAxesColumn,Check,Users,Target,Trash2,X,ShieldAlert} from 'lucide-react'
+import {mean,fmt,csv,roleLabel,icons,averages} from '../lib/report.mjs'
 
 async function api(method='GET',body){
  const res=await fetch('/api/vote',{method,cache:'no-store',headers:{'Content-Type':'application/json','X-Trust':'1'},body:JSON.stringify(body)})
  if(!res.ok)throw res.status
  return res.json()
-}
-function burst(){
- if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
- for(let i=0;i<38;i++){
-  const p=document.createElement('span')
-  p.className='spark'
-  p.textContent=i%3?'✦':'◆'
-  const angle=i*2.4,r=60+Math.random()*245
-  p.style.color=['#ffe085','#368aff','#fff','#ff4357'][i%4]
-  document.body.append(p)
-  const anim=p.animate([{opacity:0,transform:'scale(0)'},{opacity:1,offset:.12},
-    {opacity:0,transform:'translate('+Math.cos(angle)*r+'px,'+(Math.sin(angle)*r+55)+'px) rotate(220deg) scale(1.3)'}],
-    {duration:850+Math.random()*400,easing:'ease-out'})
-  anim.onfinish=()=>p.remove()
- }
 }
 export default function Home(){
  const [dark,theme]=useState(false),[data,set]=useState(null),[notice,msg]=useState(''),[busy,wait]=useState(false),[show,reveal]=useState(false),[offline,down]=useState(false)
@@ -53,9 +38,8 @@ export default function Home(){
    }
    if(!await refresh()){msg('Actualisation impossible. Vérifiez la connexion.');return false}
    reveal(false)
-   const messages={login:result.created?'Inscription réussie !':'Bon retour !',vote:method==='PUT'?'Vote enregistré !':'Vote supprimé.',remove:'Participant et votes supprimés.',import:result.added+' ajout(s). Les noms existants sont conservés.'}
+   const messages={login:result.created?'Inscription réussie !':'Bon retour !',vote:method==='PUT'?'Vote enregistré !':'Vote supprimé.',remove:'Participant et votes supprimés.'}
    msg(messages[body.action])
-   if(method==='PUT'||result.created||result.added)burst()
    return true
   }catch(e){
    if(e===401){set(null);msg(data?'Session expirée.':'Mot de passe incorrect.')}
@@ -102,10 +86,14 @@ function Dashboard({data,send,notice,busy,offline,msg}){
  }
  async function save(method){
  if(method==='DELETE'&&!confirm('Supprimer votre vote pour cette cadence ?'))return
- if(await send(method,{action:'vote',score,comment,squad,cadence:cadence.id}))change(false)
+ const entry={score,comment:comment.trim(),squad}
+ if(await send(method,{action:'vote',...entry,cadence:cadence.id})){
+  change(false)
+  if(method==='PUT')show('receipt',{...entry,name:self.display_name,role:self.role})
+ }
  }
  function show(action,target){msg('');open({action,target})}
- return <main className="dash"><div className="line"><h1>{cadence.title} · Confiance</h1><small>{offline?'Actualisation interrompue':'Actualisation toutes les 15 s'}</small></div>
+ return <main className="dash"><div className="line"><h1>Vote de confiance pour la prochaine cadence</h1><small>{offline?'Actualisation interrompue':'Actualisation toutes les 15 s'}</small></div>
  {!modal&&notice&&<div className="toast" role="status">{notice}<button className="icon" aria-label="Fermer" onClick={()=>msg('')}><X/></button></div>}
  <div className="grid">
  <section><h2>Mon vote</h2>
@@ -127,34 +115,54 @@ function Dashboard({data,send,notice,busy,offline,msg}){
  const count=votes.filter(v=>v.confidence_score===i/2).length
  return <div key={i}><b>{count||''}</b><i style={{height:3+68*count/Math.max(1,votes.length)}}/><small>{fmt(i/2)}</small></div>
  })}</div></section></div></div>
- <section><div className="line"><h2>Classement · {votes.length}/{members.length}</h2><div className="tools"><button onClick={()=>show('import')}><Upload/>Importer</button><button onClick={download}><Download/>Export CSV</button></div></div>
+ <section><div className="line"><h2>Classement · {votes.length}/{members.length}</h2><div className="tools"><button onClick={download}><Download/>Export CSV</button></div></div>
  {[...votes,...members.filter(m=>!votes.some(v=>v.member_id===m.id)).map(m=>({member_id:m.id}))].map((v,i)=>{
  const m=members.find(m=>m.id===v.member_id)
  return <div className="row" key={m.id}><small>{i<votes.length?i+1:'–'}</small><b>{m.display_name}</b><small>{roleLabel(m.role)} {m.squad}</small><span>{v.comment}</span><small>{v.updated_at?new Date(v.updated_at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'En attente'}</small><b>{fmt(v.confidence_score)}</b><button className="cross" aria-label={'Supprimer '+m.display_name} onClick={()=>show('remove',m)}><X/></button></div>
  })}</section>
  <button className="danger reset" onClick={()=>show('reset')}><ShieldAlert/>Clôturer et effacer les données</button>
- {modal&&<ActionDialog {...{...modal,busy,notice,send}} close={()=>{open(null);msg('')}} done={()=>open(null)}/>}
+ {modal?.action==='receipt'?<VoteReceipt entry={modal.target} onDismiss={()=>open(null)}/>:
+ modal&&<ActionDialog {...{...modal,busy,notice,send}} close={()=>{open(null);msg('')}} done={()=>open(null)}/>}
  </main>
 }
 function ActionDialog({action,target,close,done,busy,notice,send}){
- const ref=useRef(null),[roster,update]=useState('')
- const importing=action==='import',reset=action==='reset'
- const rows=parseRoster(roster)
+ const ref=useRef(null)
+ const reset=action==='reset'
  useEffect(()=>{const d=ref.current;d.showModal();return ()=>d.close()},[])
  async function submit(e){
   e.preventDefault()
   const values=Object.fromEntries(new FormData(e.currentTarget))
-  if(await send(importing?'POST':'DELETE',{action,member:target?.id,name:target?.display_name,...values}))done()
+  if(await send('DELETE',{action,member:target?.id,name:target?.display_name,...values}))done()
  }
  return <dialog ref={ref} onCancel={e=>{e.preventDefault();if(!busy)close()}}>
- <form onSubmit={submit}><h2>{importing?'Importer des participants':reset?'Autodestruction des données':'Supprimer '+target.display_name+' ?'}</h2>
- {importing?<><p>Une ligne par personne. 🔍 TEST, 🚀 DEV, 🧭 PO/BA. Les profils existants restent inchangés.</p>
- <label htmlFor="list">Liste à coller</label><textarea id="list" name="roster" rows="7" placeholder={'🔍 Pseudo A\n🚀 Pseudo B\n🧭 Pseudo C'} value={roster} onChange={e=>update(e.target.value)} required/>
- <small>{rows?rows.length+' nom(s) distinct(s)':roster?'Vérifiez les noms, rôles et doublons.':'80 personnes maximum par import.'}</small></>:
- <><p>{reset?'Tous les participants, votes, commentaires et cadences seront définitivement supprimés. Les sessions seront fermées. Exportez le CSV avant de continuer.':'Ce profil et tous ses votes et commentaires seront effacés sur toutes les cadences. Les statistiques seront recalculées.'}</p>
+ <form onSubmit={submit}><h2>{reset?'Autodestruction des données':'Supprimer '+target.display_name+' ?'}</h2>
+ <p>{reset?'Tous les participants, votes, commentaires et cadences seront définitivement supprimés. Les sessions seront fermées. Exportez le CSV avant de continuer.':'Ce profil et tous ses votes et commentaires seront effacés sur toutes les cadences. Les statistiques seront recalculées.'}</p>
  <label htmlFor="admin">Mot de passe administrateur</label><input id="admin" required type="password" name="admin" autoComplete="off"/>
- {reset&&<><label htmlFor="confirm">Tapez EFFACER pour confirmer</label><input id="confirm" required name="confirm" pattern="EFFACER" autoComplete="off"/></>}</>}
+ {reset&&<><label htmlFor="confirm">Tapez EFFACER pour confirmer</label><input id="confirm" required name="confirm" pattern="EFFACER" autoComplete="off"/></>}
  {notice&&<p role="alert">{notice}</p>}
- <button className={'primary '+(importing?'':'destroy')} disabled={busy||(importing&&!rows)}>{importing?'Importer la liste':reset?'Tout effacer définitivement':'Supprimer définitivement'}</button>
+ <button className="primary destroy" disabled={busy}>{reset?'Tout effacer définitivement':'Supprimer définitivement'}</button>
  <button className="cancel" type="button" disabled={busy} onClick={close}>Annuler</button></form></dialog>
+}
+
+function VoteReceipt({entry,onDismiss}){
+ const ref=useRef(null)
+ useEffect(()=>{
+  const dialog=ref.current
+  dialog.showModal()
+  return ()=>dialog.close()
+ },[])
+ return <dialog className="receipt" ref={ref} aria-labelledby="receipt-title"
+   onCancel={event=>{event.preventDefault();onDismiss()}}>
+  <div className="receipt-mark" aria-hidden="true"><Check size={26}/></div>
+  <h2 id="receipt-title">Vote enregistré</h2>
+  <p>Votre confiance pour la prochaine cadence</p>
+  <div className="receipt-score">{fmt(entry.score)} <span>/ 5</span></div>
+  <dl>
+   <div><dt>Participant</dt><dd>{entry.name}</dd></div>
+   <div><dt>Rôle</dt><dd>{roleLabel(entry.role)}</dd></div>
+   {entry.role==='DEV'&&<div><dt>Équipe</dt><dd>{entry.squad}</dd></div>}
+   <div className="receipt-comment"><dt>Commentaire</dt><dd>{entry.comment||'Aucun commentaire'}</dd></div>
+  </dl>
+  <button type="button" className="primary" onClick={onDismiss}>Fermer</button>
+ </dialog>
 }
