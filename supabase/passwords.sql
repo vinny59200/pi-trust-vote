@@ -10,5 +10,5 @@ begin
  insert into pi_trust.secrets(singleton,voter,admin)
  values(true,extensions.crypt(voter_code,extensions.gen_salt('bf',10)),extensions.crypt(admin_code,extensions.gen_salt('bf',10)))
  on conflict(singleton) do update set voter=excluded.voter,admin=excluded.admin;
- delete from pi_trust.sessions;
+ delete from pi_trust.sessions where fingerprint is not null;
 end $setup$;

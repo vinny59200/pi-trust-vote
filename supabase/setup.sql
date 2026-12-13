@@ -75,7 +75,7 @@ begin
   if secret is null or extensions.crypt(request->>'admin',secret) is distinct from secret then return '{"status":403}'; end if;
   if op='reset' then
    if request->>'confirm' is distinct from 'EFFACER' then return '{"status":400}'; end if;
-   delete from members;
+   delete from members where id is not null and request->>'confirm' = 'EFFACER';
    return '{"closed":true}';
   end if;
   delete from members where id::text=request->>'member' and display_name=request->>'name';
