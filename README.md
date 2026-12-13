@@ -16,11 +16,11 @@ Après chaque enregistrement ou modification, une fenêtre récapitule le nom, l
 
 ## Déploiement de la branche supabase
 
-Le répertoire docs est déjà compilé pour GitHub Pages. Seul ce répertoire doit être publié. Les fichiers Vinext et D1 hérités de main ne servent pas à cette version.
+Le répertoire docs est déjà compilé pour GitHub Pages. La racine charge le même site grâce à index.html et sa base relative. Les fichiers Vinext et D1 hérités de main ne servent pas à cette version.
 
 1. Dans le projet Supabase correspondant à lib/supabase.mjs, ouvrir SQL Editor et exécuter supabase/setup.sql. La Data API doit exposer public et la fonction pi_trust_vote. Laisser pi_trust privé. Le script suppose pgcrypto dans extensions.
 2. Exécuter une copie privée de supabase/passwords.sql en changeant les deux valeurs déclarées en tête du bloc. Utiliser deux codes longs et distincts. Ne jamais les enregistrer dans Git. Une rotation invalide toutes les sessions. Garder les requêtes contenant les codes confidentielles.
-3. Dans GitHub, Settings → Pages → Deploy from a branch → supabase → /docs → Save. Vérifier la disponibilité de Pages sur le forfait du dépôt privé et la visibilité souhaitée. Garder le dépôt privé. Si nécessaire, pousser une modification de docs après activation.
+3. Dans GitHub, Settings → Pages → Deploy from a branch → supabase → /(root) ou /docs → Save. Vérifier la disponibilité de Pages sur le forfait du dépôt privé et la visibilité souhaitée. Si nécessaire, pousser une modification de docs après activation.
 4. Tester avec deux pseudonymes fictifs depuis le réseau autorisé, puis les supprimer. Vérifier les règles de l’entreprise avant de recueillir des votes nominatifs.
 
 Le projet utilise la clé publiable du fichier fourni. Ne jamais utiliser de clé secrète ou service_role côté navigateur. Si le projet change, remplacer URL et clé publiable dans lib/supabase.mjs puis reconstruire. Les anciennes tables publiques et la base ChatGPT Sites restent séparées. Aucune reprise de données. Vérifier séparément les droits sur les anciennes tables.
@@ -39,4 +39,4 @@ node supabase/test.mjs
 sh pages/build.sh
 ```
 
-Le test utilise une base PostgreSQL éphémère locale. Le script de compilation régénère entièrement docs. Versionner ce dossier avec les sources.
+Le test utilise une base PostgreSQL éphémère locale. Le script de compilation régénère entièrement docs. Versionner ce dossier et index.html à la racine avec les sources.
